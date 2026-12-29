@@ -2,6 +2,7 @@ package misc
 
 import (
 	"fmt"
+	"sync"
 	"time"
 
 	"golang.org/x/text/language"
@@ -140,19 +141,25 @@ type (
 )
 
 var (
+	localesMu    sync.RWMutex
 	localesCache = make(map[string]localeCacheElm, 32)
 )
 
 func NormalizeLocale(src string) (locale string, lang string) {
-	if c, exists := localesCache[src]; exists {
+	localesMu.RLock()
+	c, exists := localesCache[src]
+	localesMu.RUnlock()
+	if exists {
 		return c.locale, c.lang
 	}
 
 	defer func() {
+		localesMu.Lock()
 		localesCache[src] = localeCacheElm{
 			locale: locale,
 			lang:   lang,
 		}
+		localesMu.Unlock()
 	}()
 
 	l := language.Make(src)
